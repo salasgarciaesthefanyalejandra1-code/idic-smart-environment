@@ -1,0 +1,99 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "unit": "celsius" } },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 },
+      "id": 1,
+      "title": "Temperatura Actual por Ubicación (°C)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "smart_env_temperature_celsius",
+          "legendFormat": "{{location}}"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percent" } },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
+      "id": 2,
+      "title": "Humedad Relativa (%)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "smart_env_humidity_percent",
+          "legendFormat": "{{location}}"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "unit": "ppm" } },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 },
+      "id": 3,
+      "title": "Calidad del Aire - CO2 (ppm)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "smart_env_co2_ppm",
+          "legendFormat": "{{location}}"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 8 },
+      "id": 4,
+      "title": "Mensajes MQTT Procesados",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "sum(smart_env_mqtt_messages_total{status=\"ok\"})",
+          "legendFormat": "OK"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 8 },
+      "id": 5,
+      "title": "Alertas Disparadas por Tipo",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "smart_env_alerts_triggered_total",
+          "legendFormat": "{{location}} - {{alert_type}}"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" } },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 8 },
+      "id": 6,
+      "title": "Tasa de Peticiones API REST",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum by (endpoint) (rate(smart_env_api_requests_total[1m]))",
+          "legendFormat": "{{endpoint}}"
+        }
+      ]
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["idic", "smart-campus", "iot"],
+  "time": { "from": "now-15m", "to": "now" },
+  "title": "IDIC Smart Campus - Smart Environment",
+  "uid": "idic-smart-environment"
+}

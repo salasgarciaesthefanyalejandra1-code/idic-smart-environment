@@ -1,0 +1,98 @@
+# ============================================================
+# VM1: Servidor de Aplicaciones (Mosquitto, API, Processor, Nginx+Web, IoT)
+# Reemplaza DB_HOST en .env por la IP de VM2 (ej. 192.168.56.12)
+# ============================================================
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: vm1-mosquitto
+    restart: unless-stopped
+    environment:
+      MQTT_USER: ${MQTT_USER:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/entrypoint.sh:/entrypoint.sh:ro
+      - mosquitto_data:/mosquitto/data
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    networks:
+      - vm1_net
+
+  api:
+    build: ./services/api
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST:-192.168.56.12}
+      DB_PORT: ${DB_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-smart_environment}
+      POSTGRES_USER: ${POSTGRES_USER:-idic_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-idic_secure_pass}
+      API_KEY: ${API_KEY:-idic-campus-2026}
+    ports:
+      - "8000:8000"
+    networks:
+      - vm1_net
+
+  processor:
+    build: ./services/processor
+    container_name: vm1-processor
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST:-192.168.56.12}
+      DB_PORT: ${DB_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-smart_environment}
+      POSTGRES_USER: ${POSTGRES_USER:-idic_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-idic_secure_pass}
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_TOPIC: ${MQTT_TOPIC:-campus/environment/#}
+      MQTT_USER: ${MQTT_USER:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      CLOUD_SYNC_URL: ${CLOUD_SYNC_URL:-}
+      API_KEY: ${API_KEY:-idic-campus-2026}
+    depends_on:
+      - mosquitto
+    ports:
+      - "8001:8001"
+    networks:
+      - vm1_net
+
+  nginx:
+    build: ./nginx
+    container_name: vm1-nginx
+    restart: unless-stopped
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+    networks:
+      - vm1_net
+
+  iot-simulator:
+    build: ./iot-simulator
+    container_name: vm1-iot-simulator
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_USER: ${MQTT_USER:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      SIM_INTERVAL_SECONDS: ${SIM_INTERVAL_SECONDS:-5}
+      SIM_LOCATIONS: ${SIM_LOCATIONS:-aula-101,aula-102,lab-redes,biblioteca}
+    depends_on:
+      - mosquitto
+      - processor
+    networks:
+      - vm1_net
+
+networks:
+  vm1_net:
+    driver: bridge
+
+volumes:
+  mosquitto_data:

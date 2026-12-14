@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IDIC Smart Campus — Smart Environment</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button, select, input { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 0.875rem; }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: #0284c7; border-color: #0284c7; }
+    button.danger { background: #dc2626; border-color: #dc2626; }
+    button:hover { opacity: 0.9; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .value { font-size: 1.75rem; font-weight: 700; margin-top: 6px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .badge.ok { background: rgba(34, 197, 94, 0.2); color: var(--ok); }
+    .badge.warn { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
+    .badge.crit { background: rgba(239, 68, 68, 0.2); color: var(--crit); }
+    .panels { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; }
+    @media (max-width: 960px) { .panels { grid-template-columns: 1fr; } }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .section-title { margin: 0 0 12px 0; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; }
+    .muted { color: var(--muted); font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>IDIC Smart Campus — Módulo 2: Smart Environment</h1>
+      <div class="subtitle">
+        Monitoreo ambiental distribuido (IoT MQTT + Microservicios + PostgreSQL + Grafana)
+        · Instancia API: <span id="apiInstance" class="badge ok">conectando...</span>
+      </div>
+    </div>
+    <div class="controls">
+      <select id="locationFilter">
+        <option value="">Todas las ubicaciones</option>
+        <option value="aula-101">aula-101</option>
+        <option value="aula-102">aula-102</option>
+        <option value="lab-redes">lab-redes</option>
+        <option value="biblioteca">biblioteca</option>
+      </select>
+      <input id="apiKeyInput" type="password" placeholder="X-API-Key (default: idic-campus-2026)" value="idic-campus-2026" />
+      <button class="primary" onclick="loadAll()">Actualizar</button>
+      <button class="danger" onclick="simulateAnomaly()">Simular Alerta Térmica</button>
+    </div>
+  </header>
+
+  <section class="grid">
+    <div class="card">
+      <div class="label">Lecturas Totales</div>
+      <div class="value" id="totalReadings">--</div>
+    </div>
+    <div class="card">
+      <div class="label">Temperatura Promedio</div>
+      <div class="value" id="avgTemp">-- °C</div>
+    </div>
+    <div class="card">
+      <div class="label">Humedad Promedio</div>
+      <div class="value" id="avgHum">-- %</div>
+    </div>
+    <div class="card">
+      <div class="label">CO2 Promedio</div>
+      <div class="value" id="avgCo2">-- ppm</div>
+    </div>
+    <div class="card">
+      <div class="label">Alertas Activas</div>
+      <div class="value" id="activeAlerts">--</div>
+    </div>
+  </section>
+
+  <section class="panels">
+    <div class="card">
+      <h2 class="section-title">Últimas Lecturas Ambientales <span class="muted">Actualización automática c/5s</span></h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Ubicación</th>
+            <th>Dispositivo</th>
+            <th>Temp (°C)</th>
+            <th>Humedad</th>
+            <th>CO2</th>
+            <th>Estado</th>
+            <th>Hora</th>
+          </tr>
+        </thead>
+        <tbody id="readingsBody">
+          <tr><td colspan="7" class="muted">Cargando lecturas...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 class="section-title">Alertas Ambientales</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Ubicación</th>
+            <th>Tipo</th>
+            <th>Valor</th>
+            <th>Estado</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="alertsBody">
+          <tr><td colspan="5" class="muted">Cargando alertas...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    async function loadAll() {
+      const loc = document.getElementById("locationFilter").value;
+      const query = loc ? `?location=${encodeURIComponent(loc)}&limit=15` : "?limit=15";
+
+      try {
+        const [statsRes, readingsRes, alertsRes] = await Promise.all([
+          fetch("/api/stats"),
+          fetch(`/api/readings${query}`),
+          fetch("/api/alerts?limit=12")
+        ]);
+
+        const stats = await statsRes.json();
+        const readings = await readingsRes.json();
+        const alerts = await alertsRes.json();
+
+        document.getElementById("apiInstance").textContent = stats.instance || "api";
+        document.getElementById("totalReadings").textContent = stats.summary.total_readings ?? 0;
+        document.getElementById("avgTemp").textContent = `${stats.summary.avg_temp_c ?? "--"} °C`;
+        document.getElementById("avgHum").textContent = `${stats.summary.avg_humidity_pct ?? "--"} %`;
+        document.getElementById("avgCo2").textContent = `${stats.summary.avg_co2_ppm ?? "--"} ppm`;
+        document.getElementById("activeAlerts").textContent = stats.active_alerts ?? 0;
+
+        const rBody = document.getElementById("readingsBody");
+        if (!readings.items.length) {
+          rBody.innerHTML = '<tr><td colspan="7" class="muted">Sin lecturas registradas aún.</td></tr>';
+        } else {
+          rBody.innerHTML = readings.items.map(r => `
+            <tr>
+              <td><strong>${r.location}</strong></td>
+              <td class="muted">${r.device_id}</td>
+              <td>${Number(r.temperature_c).toFixed(1)}</td>
+              <td>${Number(r.humidity_pct).toFixed(1)}%</td>
+              <td>${Number(r.co2_ppm).toFixed(0)} ppm</td>
+              <td>${r.is_anomaly ? '<span class="badge crit">Anomalía</span>' : '<span class="badge ok">Normal</span>'}</td>
+              <td class="muted">${new Date(r.recorded_at).toLocaleTimeString()}</td>
+            </tr>
+          `).join("");
+        }
+
+        const aBody = document.getElementById("alertsBody");
+        if (!alerts.items.length) {
+          aBody.innerHTML = '<tr><td colspan="5" class="muted">No hay alertas registradas.</td></tr>';
+        } else {
+          aBody.innerHTML = alerts.items.map(a => `
+            <tr>
+              <td>${a.location}</td>
+              <td><span class="badge ${a.severity === 'CRITICAL' ? 'crit' : 'warn'}">${a.alert_type}</span></td>
+              <td>${Number(a.metric_value).toFixed(1)}</td>
+              <td>${a.resolved ? '<span class="badge ok">Resuelta</span>' : '<span class="badge crit">Activa</span>'}</td>
+              <td>${a.resolved ? '-' : `<button onclick="resolveAlert(${a.id})">Resolver</button>`}</td>
+            </tr>
+          `).join("");
+        }
+      } catch (err) {
+        document.getElementById("apiInstance").textContent = "sin conexión";
+        document.getElementById("apiInstance").className = "badge crit";
+      }
+    }
+
+    async function simulateAnomaly() {
+      const loc = document.getElementById("locationFilter").value || "aula-101";
+      const apiKey = document.getElementById("apiKeyInput").value;
+      const res = await fetch("/api/readings", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": apiKey
+        },
+        body: JSON.stringify({
+          device_id: `demo-web-${loc}`,
+          location: loc,
+          temperature_c: 36.4,
+          humidity_pct: 81.0,
+          co2_ppm: 1320
+        })
+      });
+      if (!res.ok) {
+        alert("Error al simular alerta. Verifica la X-API-Key.");
+        return;
+      }
+      await loadAll();
+    }
+
+    async function resolveAlert(id) {
+      const apiKey = document.getElementById("apiKeyInput").value;
+      const res = await fetch(`/api/alerts/${id}/resolve`, {
+        method: "PATCH",
+        headers: { "X-API-Key": apiKey }
+      });
+      if (!res.ok) {
+        alert("Error al resolver alerta. Verifica la X-API-Key.");
+        return;
+      }
+      await loadAll();
+    }
+
+    loadAll();
+    setInterval(loadAll, 5000);
+  </script>
+</body>
+</html>

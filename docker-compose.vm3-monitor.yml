@@ -1,0 +1,44 @@
+# ============================================================
+# VM3: Servidor de Monitoreo y Administracion (Prometheus + Grafana)
+# IP sugerida: 192.168.56.13
+# Recuerda actualizar prometheus.yml con la IP real de VM1 (ej. 192.168.56.11:8000 y :8001)
+# y datasource.yml con la IP de VM2 (192.168.56.12:5432)
+# ============================================================
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: vm3-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - vm3_net
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: vm3-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-idic_admin}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - vm3_net
+
+networks:
+  vm3_net:
+    driver: bridge
+
+volumes:
+  prometheus_data:
+  grafana_data:

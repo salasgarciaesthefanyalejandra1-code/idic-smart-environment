@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+
+# Environment & Secrets
+.env
+*.pem
+*.key
+
+# Docker / Data
+postgres_data/
+grafana_data/
+prometheus_data/
+mosquitto/data/
+mosquitto/log/
+mosquitto/passwd
+
+# Reports & Artifacts
+experiments/results/*.json
+experiments/results/*.csv
+*.log

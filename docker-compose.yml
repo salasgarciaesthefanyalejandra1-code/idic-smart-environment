@@ -1,0 +1,164 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: idic-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smart_environment}
+      POSTGRES_USER: ${POSTGRES_USER:-idic_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-idic_secure_pass}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-idic_user} -d ${POSTGRES_DB:-smart_environment}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - idic_net
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: idic-mosquitto
+    restart: unless-stopped
+    environment:
+      MQTT_USER: ${MQTT_USER:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/entrypoint.sh:/entrypoint.sh:ro
+      - mosquitto_data:/mosquitto/data
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    networks:
+      - idic_net
+
+  api:
+    build: ./services/api
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-smart_environment}
+      POSTGRES_USER: ${POSTGRES_USER:-idic_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-idic_secure_pass}
+      API_KEY: ${API_KEY:-idic-campus-2026}
+      TEMP_ALERT_THRESHOLD: ${TEMP_ALERT_THRESHOLD:-30.0}
+      HUMIDITY_HIGH_THRESHOLD: ${HUMIDITY_HIGH_THRESHOLD:-75.0}
+      CO2_ALERT_THRESHOLD: ${CO2_ALERT_THRESHOLD:-1000.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - idic_net
+
+  processor:
+    build: ./services/processor
+    container_name: idic-processor
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-smart_environment}
+      POSTGRES_USER: ${POSTGRES_USER:-idic_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-idic_secure_pass}
+      MQTT_HOST: ${MQTT_HOST:-mosquitto}
+      MQTT_PORT: ${MQTT_PORT:-1883}
+      MQTT_TOPIC: ${MQTT_TOPIC:-campus/environment/#}
+      MQTT_USER: ${MQTT_USER:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      TEMP_ALERT_THRESHOLD: ${TEMP_ALERT_THRESHOLD:-30.0}
+      HUMIDITY_HIGH_THRESHOLD: ${HUMIDITY_HIGH_THRESHOLD:-75.0}
+      CO2_ALERT_THRESHOLD: ${CO2_ALERT_THRESHOLD:-1000.0}
+      CLOUD_SYNC_URL: ${CLOUD_SYNC_URL:-}
+      API_KEY: ${API_KEY:-idic-campus-2026}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    ports:
+      - "8001:8001"
+    networks:
+      - idic_net
+
+  nginx:
+    build: ./nginx
+    container_name: idic-nginx
+    restart: unless-stopped
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    networks:
+      - idic_net
+
+  iot-simulator:
+    build: ./iot-simulator
+    container_name: idic-iot-simulator
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: ${MQTT_HOST:-mosquitto}
+      MQTT_PORT: ${MQTT_PORT:-1883}
+      MQTT_USER: ${MQTT_USER:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      SIM_INTERVAL_SECONDS: ${SIM_INTERVAL_SECONDS:-5}
+      SIM_LOCATIONS: ${SIM_LOCATIONS:-aula-101,aula-102,lab-redes,biblioteca}
+      SIM_ALERT_MODE: ${SIM_ALERT_MODE:-false}
+    depends_on:
+      - mosquitto
+      - processor
+    networks:
+      - idic_net
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: idic-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - api
+      - processor
+    networks:
+      - idic_net
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: idic-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-idic_admin}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - postgres
+    networks:
+      - idic_net
+
+networks:
+  idic_net:
+    driver: bridge
+    name: idic_smart_env_net
+
+volumes:
+  postgres_data:
+  mosquitto_data:
+  prometheus_data:
+  grafana_data:

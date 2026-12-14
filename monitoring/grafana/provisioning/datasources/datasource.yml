@@ -1,0 +1,22 @@
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
+
+  - name: PostgreSQL-SmartEnv
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    database: smart_environment
+    user: idic_user
+    secureJsonData:
+      password: idic_secure_pass
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1600
+    editable: true

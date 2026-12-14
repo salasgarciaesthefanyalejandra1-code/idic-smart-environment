@@ -1,0 +1,30 @@
+# Blueprint para despliegue gratuito en Render.com sin tarjeta de credito
+# Conecta tu repositorio GitHub -> New -> Blueprint -> selecciona este repo
+
+databases:
+  - name: idic-smart-env-db
+    plan: free
+    databaseName: smart_environment
+    user: idic_user
+
+services:
+  - type: web
+    name: idic-smart-env-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./services/api/Dockerfile
+    dockerContext: ./services/api
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: idic-smart-env-db
+          property: connectionString
+      - key: API_KEY
+        value: idic-campus-2026
+      - key: TEMP_ALERT_THRESHOLD
+        value: "30.0"
+      - key: HUMIDITY_HIGH_THRESHOLD
+        value: "75.0"
+      - key: CO2_ALERT_THRESHOLD
+        value: "1000.0"
