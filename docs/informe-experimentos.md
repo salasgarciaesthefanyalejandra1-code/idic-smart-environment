@@ -1,6 +1,6 @@
 # Informe Técnico de Pruebas Experimentales — Módulo 2 (Smart Environment)
 
-Resultados reales medidos sobre el entorno local Docker Desktop (`idic_smart_env_net`) y sobre las 3 máquinas virtuales nuevas en VirtualBox (`idic-vm1-apps`, `idic-vm2-db`, `idic-vm3-monitor`) el **13/12/2026**, junto con la sección pendiente para tu instancia Cloud.
+Resultados reales medidos sobre el entorno local Docker Desktop (`idic_smart_env_net`), las 3 máquinas virtuales en VirtualBox (`idic-vm1-apps`, `idic-vm2-db`, `idic-vm3-monitor`) y el despliegue Cloud en Render (`https://idic-smart-env-api.onrender.com`) entre el **13/12/2026** y **14/12/2026**.
 
 ---
 
@@ -18,20 +18,21 @@ Comando ejecutado: `.\.venv\Scripts\python.exe experiments\exp1_vm_vs_container.
 ---
 
 ## Experimento 2: Infraestructura Local frente a Cloud
-*(Pendiente de desplegar tu instancia gratuita en AWS/GCP/Oracle siguiendo [guia-cloud-aws.md](guia-cloud-aws.md))*
-
-Comando a ejecutar tras desplegar en Cloud:
+Comando ejecutado (`30` muestras por entorno):
 ```powershell
-.\.venv\Scripts\python.exe experiments\exp2_local_vs_cloud.py --local http://localhost:8080/health --cloud http://TU_IP_PUBLICA_CLOUD/health --samples 30
+.\.venv\Scripts\python.exe experiments\exp2_local_vs_cloud.py --local http://192.168.56.11/health --cloud https://idic-smart-env-api.onrender.com/health --samples 30
 ```
 
-| Métrica | Infraestructura Local (Docker) | Cloud (AWS EC2 / GCP) |
+| Métrica | Infraestructura Local (`VM1 192.168.56.11`) | Cloud (`Render: idic-smart-env-api.onrender.com`) |
 |---|---|---|
-| Latencia promedio (ms) | *(medir al correr exp2)* | *(medir al correr exp2)* |
-| Latencia p95 (ms) | *(medir al correr exp2)* | *(medir al correr exp2)* |
-| Disponibilidad (%) | *(medir al correr exp2)* | *(medir al correr exp2)* |
-| Tiempo de respuesta max (ms) | *(medir al correr exp2)* | *(medir al correr exp2)* |
-| Costo estimado mensual | Hardware propio | Free Tier (\$0 USD dentro de cuota gratuita) |
+| Latencia promedio (ms) | **`378.83 ms`** | **`372.36 ms`** |
+| Latencia mínima (ms) | **`124.27 ms`** | **`225.40 ms`** |
+| Latencia p95 (ms) | **`471.47 ms`** | **`552.89 ms`** |
+| Disponibilidad (%) | **`100.0%` (`30/30`)** | **`100.0%` (`30/30`)** |
+| Tiempo de respuesta max (ms) | **`3706.37 ms`** | **`579.46 ms`** |
+| Costo estimado mensual | Hardware propio | Free Tier (\$0 USD) |
+
+**Observación:** La latencia mínima local entre host y VM1 (`124.27 ms`) es casi la mitad que hacia la nube (`225.40 ms`), aunque el máximo local tuvo un pico puntual (`3706.37 ms`) por carga compartida de VirtualBox mientras sincronizaba lecturas con VM2 y Cloud; ambos entornos mantuvieron `100%` de disponibilidad. Sincronización en tiempo real verificada desde `VM1` (`CLOUD_SYNC_URL=https://idic-smart-env-api.onrender.com`) almacenando lecturas y alertas en `idic-smart-env-db` (Render PostgreSQL).
 
 ---
 
